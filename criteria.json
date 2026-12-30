@@ -1,0 +1,17 @@
+[
+  {
+    "name": "python",
+    "requirements": ["Python", "pandas"],
+    "weight": 1.0
+  },
+  {
+    "name": "ml",
+    "requirements": ["PyTorch", "machine learning"],
+    "weight": 1.0
+  },
+  {
+    "name": "production",
+    "requirements": ["production", "deployment"],
+    "weight": 1.5
+  }
+]
