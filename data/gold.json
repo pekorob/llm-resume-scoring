@@ -1,0 +1,19 @@
+{
+  "resumes": [
+    {
+      "id": "r1",
+      "text": "ML engineer, 3 years. Python, pandas, PyTorch. Deployed models to production.",
+      "labels": {"python": 10, "ml": 10, "production": 10}
+    },
+    {
+      "id": "r2",
+      "text": "Marketing manager, Excel and PowerPoint.",
+      "labels": {"python": 0, "ml": 0, "production": 0}
+    },
+    {
+      "id": "r3",
+      "text": "Data analyst. Python and pandas, but no machine learning projects yet.",
+      "labels": {"python": 10, "ml": 0, "production": 0}
+    }
+  ]
+}
