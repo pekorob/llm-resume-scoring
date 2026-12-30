@@ -1,41 +1,71 @@
-# LLM Resume Scoring — case study
+# LLM resume scoring — case study and demo
 
 At MSDIs (Saint Petersburg, 2025–2026) I built an LLM system that scores a resume
-against a set of independent criteria. The code and prompts are proprietary; this
-note describes the design and the evaluation approach.
+against a set of independent criteria. The production code, prompts and data are
+proprietary; this repository is a **sanitized public demo** of the same
+architecture on synthetic data.
 
-## Problem
+## What is in this repo
 
-For each resume, produce a verdict on each of 14 independent criteria, with a reason
-and an evidence quote from the text. The system must not invent facts that are not
-in the resume, and each verdict must be explainable.
+| File | Purpose |
+|---|---|
+| `schema.py` | Pydantic models: one verdict per criterion, binary score (0/10), reason |
+| `indexer.py` | Render a Jinja2 prompt per criterion → call the LLM → validate → aggregate |
+| `llm.py` | Backends: deterministic `KeywordBackend` (no model needed) and optional `HuggingFaceBackend` |
+| `criteria.json` | Three demo criteria with weights |
+| `prompts/*/prompt.jinja2` | One prompt template per criterion |
+| `data/gold.json` | Synthetic resumes with expected labels |
+| `eval_demo.py` | Runs the pipeline and prints per-criterion accuracy |
+| `tests/test_indexer.py` | Tests for validation, parsing, error handling, aggregation |
+
+## Run it
+
+```bash
+pip install -r requirements.txt
+python eval_demo.py              # keyword baseline, no model
+pytest -q                        # 6 tests
+```
+
+With a local model:
+
+```bash
+python eval_demo.py --model Qwen/Qwen2.5-1.5B-Instruct
+```
 
 ## Design
 
 1. **Input** — resume text (PDF/DOCX extracted to text; OCR when needed).
 2. **Structured output** — a Pydantic model per filter: verdict, confidence, an
-   evidence quote and a short reason.
-3. **Prompts** — one Jinja2 template per filter; criteria written explicitly so they
-   can be reviewed and edited independently.
-4. **Model** — a local Qwen model via HuggingFace transformers. No external API:
-   runs are reproducible and the data stays on-premises.
-5. **Validation** — schema validation, retries on invalid output, deterministic
-   settings.
-6. **Aggregation** — 14 per-filter verdicts are combined into a final score with a
-   written reason for each filter.
+   evidence quote and a short reason. Invalid scores (anything but 0/10) are
+   rejected at validation time.
+3. **Prompts** — one Jinja2 template per filter; criteria are written explicitly
+   so they can be reviewed and edited independently.
+4. **Model** — a local model (Qwen, QVikhr, ...) via HuggingFace transformers, or
+   the deterministic keyword baseline for tests. Runs are reproducible and the
+   data stays on-premises.
+5. **Validation** — JSON extraction from noisy output, schema validation, and an
+   error log for outputs that cannot be parsed; one bad answer does not abort the
+   run.
+6. **Aggregation** — weighted mean of the per-criterion verdicts.
 
 Example schema (generic):
 
 ```python
-from typing import Literal
-from pydantic import BaseModel
+from typing import Optional
+from pydantic import BaseModel, field_validator
 
 class FilterVerdict(BaseModel):
     criterion: str
-    verdict: Literal["yes", "no", "unknown"]
-    confidence: float
-    evidence_quote: str | None
-    reason: str
+    score: int
+    reason: str = ""
+    evidence: Optional[str] = None
+
+    @field_validator("score")
+    @classmethod
+    def _score_is_binary(cls, value: int) -> int:
+        if value not in (0, 10):
+            raise ValueError("score must be 0 or 10")
+        return value
 ```
 
 ## Evaluation
